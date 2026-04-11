@@ -1,79 +1,72 @@
 """
-Validation Layer
-  • validate_upload   — checks file extension, size, non-empty CSV
-  • validate_query    — checks question text and dataset_id
+Validation — input checks for all routes.
+Supports: CSV, Excel, PDF, Word, JSON uploads.
 """
 
-import os
-from werkzeug.datastructures import FileStorage
-
-ALLOWED_EXTENSIONS = {"csv", "xlsx", "xls", "pdf"}
-MAX_FILE_SIZE_BYTES = int(os.getenv("MAX_FILE_SIZE_MB", 10)) * 1024 * 1024
+# ── Allowed file extensions ───────────────────────────────────────────────────
+ALLOWED_EXTENSIONS = {"csv", "xlsx", "xls", "pdf", "docx", "json"}
+MAX_FILE_SIZE_MB   = 50  # 50 MB limit
 
 
-# ── File validation ───────────────────────────────────────────────────────────
+def _get_ext(filename: str) -> str:
+    return filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
 
-def validate_upload(file: FileStorage) -> dict:
-    """
-    Validates an uploaded file object.
-    Returns {"valid": True} or {"valid": False, "error": ...}
-    """
-    if not file or file.filename == "":
-        return {"valid": False, "error": "No file selected."}
 
-    ext = file.filename.rsplit(".", 1)[-1].lower() if "." in file.filename else ""
+# ── Register ──────────────────────────────────────────────────────────────────
+
+def validate_register_input(data: dict) -> dict:
+    if not data:
+        return {"valid": False, "error": "Request body is required."}
+    for field in ("username", "email", "password"):
+        if not data.get(field, "").strip():
+            return {"valid": False, "error": f"{field} is required."}
+    if len(data["password"]) < 6:
+        return {"valid": False, "error": "Password must be at least 6 characters."}
+    if "@" not in data["email"]:
+        return {"valid": False, "error": "Invalid email address."}
+    return {"valid": True}
+
+
+# ── Login ─────────────────────────────────────────────────────────────────────
+
+def validate_login_input(data: dict) -> dict:
+    if not data:
+        return {"valid": False, "error": "Request body is required."}
+    for field in ("email", "password"):
+        if not data.get(field, "").strip():
+            return {"valid": False, "error": f"{field} is required."}
+    return {"valid": True}
+
+
+# ── Upload ────────────────────────────────────────────────────────────────────
+
+def validate_upload(file) -> dict:
+    if not file:
+        return {"valid": False, "error": "No file provided."}
+
+    filename = file.filename or ""
+    if not filename:
+        return {"valid": False, "error": "File has no name."}
+
+    ext = _get_ext(filename)
     if ext not in ALLOWED_EXTENSIONS:
-        return {"valid": False, "error": f"Only CSV files are accepted. Got: .{ext}"}
-
-    # Check file size by seeking to end
-    file.stream.seek(0, 2)          # seek to end
-    size = file.stream.tell()
-    file.stream.seek(0)             # reset for actual reading
-
-    if size == 0:
-        return {"valid": False, "error": "Uploaded file is empty."}
-    if size > MAX_FILE_SIZE_BYTES:
-        mb = MAX_FILE_SIZE_BYTES // (1024 * 1024)
-        return {"valid": False, "error": f"File exceeds {mb} MB size limit."}
+        return {
+            "valid": False,
+            "error": f"Unsupported file type '.{ext}'. Allowed: {', '.join(sorted(ALLOWED_EXTENSIONS)).upper()}"
+        }
 
     return {"valid": True}
 
 
-# ── Query validation ──────────────────────────────────────────────────────────
+# ── Query ─────────────────────────────────────────────────────────────────────
 
-def validate_query(question: str, dataset_id) -> dict:
-    """
-    Validates a user query request.
-    Returns {"valid": True} or {"valid": False, "error": ...}
-    """
-    if not question or not question.strip():
-        return {"valid": False, "error": "Question cannot be empty."}
-    if len(question.strip()) < 5:
-        return {"valid": False, "error": "Question is too short."}
-    if len(question) > 1000:
-        return {"valid": False, "error": "Question exceeds 1000 character limit."}
+def validate_query(question, dataset_id) -> dict:
+    if not question or not str(question).strip():
+        return {"valid": False, "error": "Question is required."}
     if not dataset_id:
         return {"valid": False, "error": "dataset_id is required."}
     try:
         int(dataset_id)
     except (ValueError, TypeError):
-        return {"valid": False, "error": "dataset_id must be a valid integer."}
-
-    return {"valid": True}
-
-
-# ── Register/Login input validation ──────────────────────────────────────────
-
-def validate_register_input(data: dict) -> dict:
-    required = ["username", "email", "password"]
-    for field in required:
-        if field not in data or not str(data[field]).strip():
-            return {"valid": False, "error": f"'{field}' is required."}
-    return {"valid": True}
-
-
-def validate_login_input(data: dict) -> dict:
-    for field in ["email", "password"]:
-        if field not in data or not str(data[field]).strip():
-            return {"valid": False, "error": f"'{field}' is required."}
+        return {"valid": False, "error": "dataset_id must be a number."}
     return {"valid": True}

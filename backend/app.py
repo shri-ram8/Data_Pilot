@@ -1,6 +1,7 @@
 """
 Flask Application — Main Entry Point
 Features: Auth, Upload, Query with Cache + Conversational Memory, History, Delete, Auto Summary
+Supports: CSV, Excel, PDF, Word, JSON
 """
 
 import json
@@ -19,12 +20,20 @@ from modules.auth              import register_user, login_user
 from modules.validation        import (validate_register_input, validate_login_input,
                                        validate_upload, validate_query)
 from modules.file_storage      import save_csv_file, delete_csv_file
-from modules.data_loader       import load_csv, load_excel, load_pdf, preprocess, get_schema_info, build_columns_meta
+from modules.data_loader       import load_file, preprocess, get_schema_info, build_columns_meta
 from modules.query_engine      import get_gemini_intent, get_gemini_answer, get_auto_summary
 from modules.analysis_engine   import run_analysis
 from modules.visualization_engine import build_chart_data
 from modules.response_builder  import success_response, error_response
 from models import Dataset, ChatHistory
+
+
+def get_file_type(filename: str) -> str:
+    """Returns file category: 'tabular' or 'text' based on extension."""
+    ext = filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
+    if ext in ("pdf", "docx"):
+        return "text"
+    return "tabular"
 
 
 def create_app() -> Flask:
@@ -97,13 +106,7 @@ def register_routes(app: Flask):
         saved = save_csv_file(file)
 
         try:
-            ext = saved["original_filename"].rsplit(".", 1)[-1].lower()
-            if ext in ("xlsx", "xls"):
-                df = load_excel(saved["file_path"])
-            elif ext == "pdf":
-                df = load_pdf(saved["file_path"])
-            else:
-                df = load_csv(saved["file_path"])
+            df = load_file(saved["file_path"], saved["original_filename"])
             df = preprocess(df)
         except Exception as e:
             delete_csv_file(saved["file_path"])
@@ -121,12 +124,12 @@ def register_routes(app: Flask):
         db.session.add(dataset)
         db.session.commit()
 
-        # ── AUTO SUMMARY ──────────────────────────────────────────────────────
         df_info = {
-            "filename": saved["original_filename"],
-            "rows":     len(df),
-            "cols":     len(df.columns),
-            "columns":  list(df.columns),
+            "filename":  saved["original_filename"],
+            "file_type": get_file_type(saved["original_filename"]),
+            "rows":      len(df),
+            "cols":      len(df.columns),
+            "columns":   list(df.columns),
         }
         schema      = get_schema_info(df)
         sample_rows = df.head(3).to_dict(orient="records")
@@ -139,7 +142,7 @@ def register_routes(app: Flask):
             "auto_summary": auto_summary,
         }, 201)
 
-    # ── 4. Query (with cache + conversational memory) ─────────────────────────
+    # ── 4. Query ──────────────────────────────────────────────────────────────
     @app.route("/query", methods=["POST"])
     @jwt_required()
     def query():
@@ -176,56 +179,52 @@ def register_routes(app: Flask):
 
         # ── LOAD FILE ─────────────────────────────────────────────────────────
         try:
-            ext = dataset.file_path.rsplit(".", 1)[-1].lower()
-            if ext in ("xlsx", "xls"):
-                df = load_excel(dataset.file_path)
-            elif ext == "pdf":
-                df = load_pdf(dataset.file_path)
-            else:
-                df = load_csv(dataset.file_path)
+            df = load_file(dataset.file_path, dataset.filename)
             df = preprocess(df)
         except Exception as e:
             return error_response(f"Could not load dataset: {str(e)}")
 
+        file_type   = get_file_type(dataset.filename)
         schema      = get_schema_info(df)
         sample_rows = df.head(3).to_dict(orient="records")
 
-        # ── CONVERSATIONAL MEMORY — fetch last 3 Q&A ──────────────────────────
-        recent_history = (
-            ChatHistory.query
-            .filter_by(dataset_id=dataset_id, user_id=user_id)
-            .order_by(ChatHistory.created_at.desc())
-            .limit(3)
-            .all()
-        )
-        # Reverse so oldest is first (chronological order)
-        conversation_history = [
-            {"question": h.question, "answer": h.answer}
-            for h in reversed(recent_history)
-        ]
-        print(f"[MEMORY] Passing {len(conversation_history)} previous Q&A pairs to Gemini")
-
-        # ── GEMINI INTENT (with memory) ────────────────────────────────────────
-        print(f"\n[QUERY] '{question}'")
-        intent = get_gemini_intent(question, schema, sample_rows, conversation_history)
-        print(f"[INTENT] {intent.get('intent_type')} | cols={intent.get('relevant_columns')}")
-        print(f"[GEMINI EXPLANATION] {intent.get('explanation', 'NONE')}")
-
-        # ── PANDAS COMPUTATION ────────────────────────────────────────────────
-        analysis_result = run_analysis(df, intent)
-        print(f"[ANALYSIS] {analysis_result.get('result_type')} | rows={len(analysis_result.get('data', []))}")
-
-        # ── CHART ─────────────────────────────────────────────────────────────
-        chart_payload = build_chart_data(intent, analysis_result)
-
-        # ── FINAL ANSWER (with memory) ────────────────────────────────────────
         df_info = {
-            "filename": dataset.filename,
-            "rows":     len(df),
-            "cols":     len(df.columns),
-            "columns":  list(df.columns),
+            "filename":  dataset.filename,
+            "file_type": file_type,
+            "rows":      len(df),
+            "cols":      len(df.columns),
+            "columns":   list(df.columns),
         }
-        answer = get_gemini_answer(question, intent, analysis_result, df_info, conversation_history)
+
+        # ── TEXT FILE (PDF / Word) — send full text to Gemini directly ────────
+        if file_type == "text":
+            full_text = " ".join(df["content"].dropna().tolist()) if "content" in df.columns else df.to_string()
+            answer = get_text_answer(question, full_text, df_info)
+            chart_payload = None
+
+        # ── TABULAR FILE (CSV / Excel / JSON) — normal analysis flow ─────────
+        else:
+            # Conversational memory
+            recent_history = (
+                ChatHistory.query
+                .filter_by(dataset_id=dataset_id, user_id=user_id)
+                .order_by(ChatHistory.created_at.desc())
+                .limit(3).all()
+            )
+            conversation_history = [
+                {"question": h.question, "answer": h.answer}
+                for h in reversed(recent_history)
+            ]
+            print(f"[MEMORY] {len(conversation_history)} previous Q&A pairs")
+
+            print(f"\n[QUERY] '{question}'")
+            intent = get_gemini_intent(question, schema, sample_rows, conversation_history)
+            print(f"[INTENT] {intent.get('intent_type')} | cols={intent.get('relevant_columns')}")
+
+            analysis_result = run_analysis(df, intent)
+            chart_payload   = build_chart_data(intent, analysis_result)
+            answer          = get_gemini_answer(question, intent, analysis_result, df_info, conversation_history)
+
         print(f"[ANSWER] {answer[:120]}")
 
         # ── SAVE TO HISTORY ───────────────────────────────────────────────────
@@ -242,7 +241,7 @@ def register_routes(app: Flask):
         return success_response({
             "answer":     answer,
             "chart_data": chart_payload,
-            "data":       analysis_result.get("data"),
+            "data":       None,
             "cached":     False,
             "chat_id":    chat.id,
         })
@@ -287,17 +286,73 @@ def register_routes(app: Flask):
     # ── 8. Health check ───────────────────────────────────────────────────────
     @app.route("/health", methods=["GET"])
     def health():
-        return success_response({"status": "ok", "service": "CSV Analyst API"})
+        return success_response({"status": "ok", "service": "TalkWithData API"})
 
-    # ── 9. Test Gemini (debug only) ───────────────────────────────────────────
+    # ── 9. Test Gemini ────────────────────────────────────────────────────────
     @app.route("/test-gemini", methods=["GET"])
     def test_gemini():
         schema = {
             "SepalLengthCm": {"dtype": "float64", "sample_values": [5.1, 4.9, 4.7]},
-            "Species": {"dtype": "object", "sample_values": ["Iris-setosa"]}
+            "Species":       {"dtype": "object",  "sample_values": ["Iris-setosa"]}
         }
         result = get_gemini_intent("what is the mean sepal length", schema, [])
         return json.dumps(result)
+
+
+# ── Text file Q&A (PDF / Word) — Gemini reads full content ───────────────────
+def get_text_answer(question: str, full_text: str, df_info: dict) -> str:
+    """
+    For PDF and Word files — sends the full extracted text to Gemini
+    and asks it to answer the user's question directly.
+    """
+    import os
+    from google import genai
+
+    client   = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
+    filename = df_info.get("filename", "document")
+    rows     = df_info.get("rows", "?")
+
+    # Limit text to ~8000 chars to stay within token limits
+    text_preview = full_text[:8000]
+    if len(full_text) > 8000:
+        text_preview += "\n...[document continues]"
+
+    prompt = f"""You are an AI assistant helping a user analyze a document.
+
+Document name: {filename}
+Total lines/rows extracted: {rows}
+
+Document content:
+\"\"\"
+{text_preview}
+\"\"\"
+
+User question: "{question}"
+
+RULES:
+- Answer ONLY based on the document content above
+- Give a DIRECT, CLEAR answer — lead with the answer first
+- If the answer is not in the document, say "This information is not found in the document."
+- Use **bold** for important names, numbers, or key facts
+- Keep the answer under 150 words
+- Be friendly and simple — a non-technical person should understand
+- Do NOT say "based on the document" or "according to the text" — just answer directly
+- End with 2 follow-up questions the user might ask, formatted as:
+
+💡 **You might also ask:**
+- Question 1?
+- Question 2?
+"""
+
+    try:
+        response = client.models.generate_content(
+            model    = "gemini-2.5-flash",
+            contents = prompt
+        )
+        return response.text.strip()
+    except Exception as e:
+        print(f"[TEXT ANSWER ERROR]: {e}")
+        return f"I could not process your question. Please try again. (Error: {str(e)})"
 
 
 if __name__ == "__main__":

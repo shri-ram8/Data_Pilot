@@ -6,7 +6,7 @@ from werkzeug.utils import secure_filename
 UPLOAD_FOLDER = os.path.join(os.path.dirname(os.path.dirname(__file__)), "uploads")
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 
-ALLOWED_EXTENSIONS = {"csv", "xlsx", "xls", "pdf"}
+ALLOWED_EXTENSIONS = {"csv", "xlsx", "xls", "pdf", "docx", "json"}
 
 
 def save_csv_file(file: FileStorage) -> dict:
