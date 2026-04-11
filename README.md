@@ -45,7 +45,7 @@ Data Pilot is a conversational AI analytics platform that lets anyone — regard
 
 **Landing Page**
 ![Landing](screenshots/landing.png)
-
+`
 **Login Page**
 ![Login](screenshots/login.png)
 
