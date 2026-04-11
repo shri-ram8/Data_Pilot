@@ -1,6 +1,6 @@
-# 🚀 Data Pilot — AI-Powered Data Analytics Chatbot
+# Data Pilot — AI-Powered Data Analytics Chatbot
 
-> **Talk to your data. Get instant insights. No coding required.**
+> Talk to your data. Get instant insights. No coding required.
 
 [![Python](https://img.shields.io/badge/Python-3.11-blue?logo=python)](https://python.org)
 [![Flask](https://img.shields.io/badge/Flask-3.0-black?logo=flask)](https://flask.palletsprojects.com)
@@ -10,34 +10,34 @@
 
 ---
 
-## 🎯 Problem Statement
+## The Problem
 
-Non-technical users struggle to extract meaningful insights from data files. Traditional tools like Excel require formula knowledge, Python requires coding skills, and BI tools are expensive and complex.
+Most people have data but can't use it. Excel needs formula knowledge. Python needs coding skills. AI tools cost money and take weeks to learn.
 
-**Data Pilot solves this** — upload any file, ask questions in plain English, get instant AI-powered answers with charts.
-
----
-
-## 💡 Solution
-
-Data Pilot is a conversational AI analytics platform that lets anyone — regardless of technical background — upload a dataset and have a natural conversation with it.
+We built Data Pilot to fix that. Upload any file, ask a question in plain English, get an answer instantly — no technical knowledge needed.
 
 ---
 
-## ✨ Features
+## What It Does
 
-| Feature                      | Description                                            |
-| ---------------------------- | ------------------------------------------------------ |
-| 📁 **Multi-format Upload**   | CSV, Excel, PDF, Word (.docx), JSON                    |
-| 🤖 **AI-Powered Q&A**        | Ask anything in plain English                          |
-| 📊 **Auto Visualizations**   | Bar, Pie, Scatter, Line charts generated automatically |
-| 🧠 **Conversational Memory** | Remembers last 3 questions for follow-up context       |
-| 💡 **Smart Follow-ups**      | Suggests 3 relevant next questions after every answer  |
-| 📝 **Auto Summary**          | Instant dataset overview on upload                     |
-| 🔐 **JWT Authentication**    | Secure login, per-user data isolation                  |
-| 💾 **Chat History**          | All Q&A saved and reloadable per dataset               |
-| ⚡ **Answer Cache**          | Same question = instant response (no repeat API calls) |
-| 🔍 **OCR Support**           | Scanned/image-based PDFs handled via Tesseract OCR     |
+Data Pilot is a conversational AI analytics platform. You upload a file, and the system lets you have a natural conversation with your data. It understands what you're asking, runs the actual analysis, and explains the result in simple language.
+
+For tabular data like CSV and Excel, it uses Pandas for computation and Gemini to explain results. For documents like PDF and Word, it reads the full content and answers directly using Gemini. Scanned PDFs are handled with Tesseract OCR.
+
+---
+
+## Features
+
+- Upload CSV, Excel, PDF, Word, or JSON files
+- Ask questions in plain English and get direct answers
+- Charts are generated automatically based on the question
+- Remembers the last 3 questions for follow-up context
+- Suggests relevant next questions after every answer
+- Auto-generates a summary when a file is uploaded
+- JWT-based authentication with per-user data isolation
+- Full chat history saved and reloadable per dataset
+- Same question asked twice returns instantly from cache
+- Scanned PDFs are processed using OCR
 
 ---
 
@@ -45,253 +45,224 @@ Data Pilot is a conversational AI analytics platform that lets anyone — regard
 
 **Landing Page**
 ![Landing](screenshots/landing.png)
-`
+
 **Login Page**
 ![Login](screenshots/login.png)
 
 **Dashboard — PDF Analysis**
 ![Dashboard](screenshots/dashboard.png)
 
-## 🏗️ Architecture
+## Architecture
 
 ```
-┌─────────────────────────────────────────────────────────┐
-│                    FRONTEND (React)                      │
-│         Auth • Upload • Chat • Charts • History          │
-└────────────────────────┬────────────────────────────────┘
-                         │ HTTP + JWT
-                         ▼
-┌─────────────────────────────────────────────────────────┐
-│                  BACKEND (Flask API)                     │
-│                                                          │
-│  ┌─────────────┐  ┌──────────────┐  ┌────────────────┐  │
-│  │ data_loader │  │ query_engine │  │analysis_engine │  │
-│  │             │  │              │  │                │  │
-│  │ CSV → Pandas│  │Gemini Intent │  │ Pandas Compute │  │
-│  │ Excel→Pandas│  │  Detection   │  │ mean/max/min   │  │
-│  │ PDF → OCR   │  │              │  │ distribution   │  │
-│  │ Word→ Text  │  │Gemini Answer │  │ correlation    │  │
-│  │ JSON→Pandas │  │  Generation  │  │                │  │
-│  └─────────────┘  └──────────────┘  └────────────────┘  │
-│                                                          │
-│  ┌──────────────────────────────────────────────────┐    │
-│  │           visualization_engine                    │    │
-│  │     Bar • Pie • Scatter • Line Chart Builder     │    │
-│  └──────────────────────────────────────────────────┘    │
-└────────────────────────┬────────────────────────────────┘
-                         │
-          ┌──────────────┴──────────────┐
-          ▼                             ▼
-┌─────────────────┐          ┌──────────────────────┐
-│  Gemini 2.5     │          │  Supabase PostgreSQL  │
-│  Flash API      │          │                       │
-│                 │          │  users                │
-│  Intent detect  │          │  datasets             │
-│  Answer gen     │          │  chat_history         │
-│  Auto summary   │          │                       │
-└─────────────────┘          └──────────────────────┘
+FRONTEND (React 18)
+  Auth, Upload, Chat, Charts, History
+        |
+        | HTTP + JWT
+        v
+BACKEND (Flask)
+  |
+  |-- data_loader.py      CSV/Excel/JSON -> Pandas | PDF/Word -> Text | Scanned PDF -> OCR
+  |-- query_engine.py     Gemini intent detection + answer generation
+  |-- analysis_engine.py  Pandas computation (mean, max, min, count, correlation)
+  |-- visualization_engine.py  Chart.js payload builder (bar, pie, scatter, line)
+        |
+        |-- Gemini 2.5 Flash API
+        |-- Supabase PostgreSQL (users, datasets, chat_history)
 ```
 
 ---
 
-## 🧠 How It Works
+## How It Works
 
-### For CSV / Excel / JSON (Tabular Data):
+**For CSV / Excel / JSON:**
 
 ```
-User Question
-     ↓
-Gemini detects intent (mean? max? chart? count?)
-     ↓
-Pandas runs the actual computation
-     ↓
+User asks a question
+Gemini detects the intent (mean, max, chart, count, etc.)
+Pandas runs the actual computation on the data
 Gemini explains the result in plain English
-     ↓
-Chart auto-generated if needed
+Chart is generated if needed
 ```
 
-### For PDF / Word (Documents):
+**For PDF / Word:**
 
 ```
-User Question
-     ↓
-pdfplumber extracts text
-     ↓  (if scanned PDF)
-Tesseract OCR converts image → text
-     ↓
-Gemini reads full document + answers directly
-     ↓
-Follow-up suggestions generated
+User asks a question
+pdfplumber extracts text from the document
+If scanned, Tesseract OCR converts image to text first
+Gemini reads the full content and answers directly
+Follow-up suggestions are generated
 ```
 
 ---
 
-## 🛠️ Tech Stack
+## Tech Stack
 
-| Layer               | Technology                                |
-| ------------------- | ----------------------------------------- |
-| **Frontend**        | React 18, Chart.js, Babel (no build tool) |
-| **Backend**         | Python 3.11, Flask 3.0                    |
-| **AI**              | Google Gemini 2.5 Flash                   |
-| **Database**        | PostgreSQL via Supabase                   |
-| **Auth**            | JWT (Flask-JWT-Extended)                  |
-| **Data Processing** | Pandas, NumPy                             |
-| **PDF Extraction**  | pdfplumber, Tesseract OCR, pytesseract    |
-| **Excel Support**   | openpyxl                                  |
-| **Word Support**    | python-docx                               |
-| **ORM**             | SQLAlchemy                                |
+| Layer           | Technology                             |
+| --------------- | -------------------------------------- |
+| Frontend        | React 18, Chart.js                     |
+| Backend         | Python 3.11, Flask 3.0                 |
+| AI              | Google Gemini 2.5 Flash                |
+| Database        | PostgreSQL via Supabase                |
+| Auth            | JWT via Flask-JWT-Extended             |
+| Data Processing | Pandas, NumPy                          |
+| PDF Extraction  | pdfplumber, pytesseract, Tesseract OCR |
+| Excel           | openpyxl                               |
+| Word            | python-docx                            |
+| ORM             | SQLAlchemy                             |
 
 ---
 
-## 📂 Project Structure
+## Project Structure
 
 ```
 Data_Pilot/
-│
-├── backend/                    # Flask API
-│   ├── app.py                  # Main entry point, all routes
-│   ├── models.py               # SQLAlchemy models (User, Dataset, ChatHistory)
-│   ├── extensions.py           # db, bcrypt, jwt instances
-│   ├── requirements.txt        # Python dependencies
-│   └── modules/
-│       ├── auth.py             # Register / Login logic
-│       ├── data_loader.py      # CSV / Excel / PDF / Word / JSON loaders + OCR
-│       ├── query_engine.py     # Gemini intent detection + answer generation
-│       ├── analysis_engine.py  # Pandas computations (mean, max, min, etc.)
-│       ├── visualization_engine.py  # Chart.js payload builder
-│       ├── validation.py       # Input validation
-│       ├── file_storage.py     # File save / delete
-│       └── response_builder.py # Standardized API responses
-│
-├── frontend/                   # React frontend
-│   ├── index.html              # Entry point
-│   └── src/
-│       ├── api.js              # All fetch calls to backend
-│       ├── App.jsx             # Root component + routing
-│       ├── Auth.jsx            # Login / Register UI
-│       ├── Dashboard.jsx       # Main chat + upload UI
-│       └── style.css           # Styling
-│
-├── database/
-│   └── schema.sql              # Supabase PostgreSQL schema
-│
-├── .env.example                # Environment variables template
-├── .gitignore
-└── README.md
+|
+|-- backend/
+|   |-- app.py                   Main Flask app, all API routes
+|   |-- models.py                SQLAlchemy models
+|   |-- extensions.py            db, bcrypt, jwt setup
+|   |-- requirements.txt
+|   |-- modules/
+|       |-- auth.py
+|       |-- data_loader.py       Handles CSV, Excel, PDF, Word, JSON + OCR
+|       |-- query_engine.py      Gemini intent + answer
+|       |-- analysis_engine.py   Pandas computations
+|       |-- visualization_engine.py
+|       |-- validation.py
+|       |-- file_storage.py
+|       |-- response_builder.py
+|
+|-- frontend/
+|   |-- public/
+|   |   |-- index.html
+|   |-- src/
+|       |-- api.js               All backend API calls
+|       |-- App.js               Root component
+|       |-- index.js             Entry point
+|       |-- index.css
+|       |-- App.css
+|       |-- components/
+|           |-- AuthPage.js      Login and Register UI
+|           |-- AuthPage.css
+|           |-- DashboardPage.js Main chat and upload interface
+|           |-- DashboardPage.css
+|           |-- Hero.js          Landing page
+|           |-- Hero.css
+|           |-- Navbar.js
+|           |-- Navbar.css
+|
+|-- database/
+|   |-- schema.sql               Supabase table definitions
+|
+|-- .env.example
+|-- .gitignore
+|-- README.md
 ```
 
 ---
 
-## ⚙️ How to Run
+## How to Run
 
-### Prerequisites
+### Requirements
 
-- Python 3.11+
-- Node.js (optional — frontend is pure HTML/React CDN)
-- Tesseract OCR — [Download here](https://github.com/UB-Mannheim/tesseract/wiki)
-- Supabase account (free tier works)
-- Google Gemini API key (free tier works)
+- Python 3.11 or above
+- Node.js 18 or above
+- Tesseract OCR installed — [download here](https://github.com/UB-Mannheim/tesseract/wiki)
+- A Supabase account (free tier is enough)
+- A Google Gemini API key (free tier is enough)
 
-### Backend Setup
+### Backend
 
 ```bash
-# 1. Clone the repo
 git clone https://github.com/shri-ram8/Data_Pilot.git
 cd Data_Pilot/backend
 
-# 2. Create virtual environment
 python -m venv venv
-venv\Scripts\activate      # Windows
-source venv/bin/activate   # Mac/Linux
+venv\Scripts\activate        # Windows
+source venv/bin/activate     # Mac or Linux
 
-# 3. Install dependencies
 pip install -r requirements.txt
 
-# 4. Set up environment variables
 cp .env.example .env
-# Edit .env with your actual keys
+# Fill in your actual keys in .env
 
-# 5. Run the backend
 python app.py
+# Runs on http://localhost:5000
 ```
 
-### Frontend Setup
+### Frontend
 
 ```bash
-# Open frontend/index.html directly in browser
-# OR use Live Server extension in VS Code
-# No build step needed!
+cd Data_Pilot/frontend
+
+npm install
+npm start
+# Runs on http://localhost:3000
 ```
 
 ### Environment Variables
 
-```env
-GEMINI_API_KEY=your_gemini_api_key
-DB_USER=your_supabase_db_user
-DB_PASSWORD=your_supabase_db_password
+```
+GEMINI_API_KEY=your_key
+DB_USER=your_supabase_user
+DB_PASSWORD=your_supabase_password
 DB_HOST=your_supabase_host
 DB_PORT=5432
 DB_NAME=postgres
-SECRET_KEY=your_flask_secret
-JWT_SECRET_KEY=your_jwt_secret
+SECRET_KEY=any_random_string
+JWT_SECRET_KEY=any_random_string
 JWT_ACCESS_TOKEN_EXPIRES_HOURS=24
 ```
 
 ---
 
-## 📊 Supported File Types
+## API Endpoints
 
-| File Type              | What It Does                                                |
-| ---------------------- | ----------------------------------------------------------- |
-| **CSV**                | Full Pandas analysis — mean, max, min, charts, distribution |
-| **Excel (.xlsx/.xls)** | Same as CSV — reads first sheet                             |
-| **JSON**               | Converts to table — full Pandas analysis                    |
-| **PDF**                | Extracts text/tables → Gemini answers questions             |
-| **Word (.docx)**       | Extracts paragraphs/tables → Gemini answers questions       |
-| **Scanned PDF**        | Tesseract OCR converts image to text → Gemini answers       |
-
----
-
-## 🔌 API Endpoints
-
-| Method | Endpoint       | Description                  |
-| ------ | -------------- | ---------------------------- |
-| POST   | `/register`    | Create new account           |
-| POST   | `/login`       | Login, get JWT token         |
-| POST   | `/upload`      | Upload dataset file          |
-| POST   | `/query`       | Ask a question about dataset |
-| GET    | `/datasets`    | List all user datasets       |
-| GET    | `/history/:id` | Get chat history for dataset |
-| DELETE | `/dataset/:id` | Delete dataset + history     |
-| GET    | `/health`      | API health check             |
+| Method | Endpoint     | Description                      |
+| ------ | ------------ | -------------------------------- |
+| POST   | /register    | Create account                   |
+| POST   | /login       | Login, returns JWT token         |
+| POST   | /upload      | Upload a file                    |
+| POST   | /query       | Ask a question about the dataset |
+| GET    | /datasets    | List all datasets for the user   |
+| GET    | /history/:id | Get chat history for a dataset   |
+| DELETE | /dataset/:id | Delete a dataset and its history |
+| GET    | /health      | Check if backend is running      |
 
 ---
 
-## 🔐 Authentication Flow
+## Supported File Types
 
-```
-User registers / logs in
-        ↓
-Flask generates JWT token (24hr expiry)
-        ↓
-Token stored in browser localStorage
-        ↓
-Every API request sends: Authorization: Bearer <token>
-        ↓
-Flask validates token on every protected route
-```
+| Type                 | How it's handled                                     |
+| -------------------- | ---------------------------------------------------- |
+| CSV                  | Pandas — full analysis and charts                    |
+| Excel (.xlsx / .xls) | Pandas — reads first sheet                           |
+| JSON                 | Pandas — converts list of objects to table           |
+| PDF                  | pdfplumber extracts text, Gemini answers             |
+| Word (.docx)         | python-docx extracts paragraphs, Gemini answers      |
+| Scanned PDF          | Tesseract OCR converts image to text, Gemini answers |
 
-> JWT is stateless — no token table needed in database.
+---
 
-Future Improvements
+## Authentication
 
-- [ ] Voice input (Web Speech API)
-- [ ] Export answers as PDF report
-- [ ] Multi-sheet Excel support
-- [ ] RAG (vector search) for large documents
-- [ ] Deploy on Railway / Render for public access
-- [ ] Dark / Light mode toggle
-- [ ] Anomaly detection in datasets
-- [ ] Multi-language support
+Login generates a JWT token stored in the browser. Every API request sends it in the Authorization header. Flask validates the token on every protected route. Tokens expire after 24 hours. No token table in the database — JWT is stateless by design.
 
-> _Built for hackathon — demonstrating how AI can democratize data analytics for everyone._
+---
+
+## What We'd Add Next
+
+- Voice input using Web Speech API
+- Export chat answers as a PDF report
+- Multi-sheet Excel support
+- Vector search (RAG) for large documents
+- Deploy to Railway or Render for public access
+- Anomaly detection on uploaded datasets
+
+---
+
+---
+
+_Built for a hackathon. The goal was to make data analysis accessible to anyone, not just developers._
