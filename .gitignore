@@ -26,3 +26,7 @@ backend/uploads/
 # 🖥 OS files
 .DS_Store
 Thumbs.db
+
+# 📦 Node modules — NEVER PUSH
+node_modules/
+frontend/node_modules/
