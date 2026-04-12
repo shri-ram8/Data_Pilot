@@ -39,13 +39,13 @@ All features listed below are fully implemented and working:
 ## Screenshots
 
 **Landing Page**
-![Landing](screenshots/landing.png)
+![Landing](screenshots/landing.png?raw=true)
 
 **Login Page**
-![Login](screenshots/login.png)
+![Login](screenshots/login.png?raw=true)
 
 **Dashboard — PDF Analysis**
-![Dashboard](screenshots/dashboard.png)
+![Dashboard](screenshots/dashboard.png?raw=true)
 
 ---
 ---
