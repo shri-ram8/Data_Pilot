@@ -192,7 +192,7 @@ export default function AuthPage({ onAuth }) {
                 </p>
               </div>
 
-              {/* social buttons (UI only — hook up OAuth on backend if needed) */}
+              {/* social buttons (UI only — hook up OAuth on backend if needed) 
               <div className="auth-socials">
                 <button type="button" className="auth-social-btn">
                   <GoogleIcon /> Google
@@ -201,7 +201,7 @@ export default function AuthPage({ onAuth }) {
                   <GithubIcon /> GitHub
                 </button>
               </div>
-
+*/}
               <div className="auth-divider">or continue with email</div>
 
               {error && (

@@ -5,7 +5,6 @@ import {
   apiQuery, apiGetHistory, apiLogout
 } from '../api';
 
-/* ─── icons ─── */
 const Icon = {
   Upload: () => (
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
@@ -107,25 +106,31 @@ function formatSize(bytes) {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-// Renders **bold** markdown and newlines
-// Strip follow-up block from text before rendering
+// Remove follow-up block from displayed text
 function stripFollowUp(text) {
   if (!text) return text;
-  return text.replace(/\n*💡 \*\*You might also ask:\*\*[\s\S]*$/, '').trim();
+  return text
+    .replace(/\n*💡 \*\*You might also ask:\*\*[\s\S]*$/, '')
+    .replace(/\n*\*\*You might also ask:\*\*[\s\S]*$/, '')
+    .replace(/\n*You might also ask:[\s\S]*$/, '')
+    .trim();
 }
 
-// Extract follow-up questions from text
 function extractFollowUps(text) {
   if (!text) return [];
-  const match = text.match(/💡 \*\*You might also ask:\*\*\n([\s\S]*?)$/);
-  if (!match) return [];
-  return match[1]
-    .split('\n')
-    .map(l => l.replace(/^[-*]\s*/, '').trim())
-    .filter(Boolean)
-    .slice(0, 3);
-}
 
+  const match1 = text.match(/💡 \*\*You might also ask:\*\*\n([\s\S]*?)$/);
+  if (match1) return match1[1].split('\n').map(l => l.replace(/^[-*]\s*/, '').trim()).filter(Boolean).slice(0, 3);
+
+  const match2 = text.match(/\*\*You might also ask:\*\*\n([\s\S]*?)$/);
+  if (match2) return match2[1].split('\n').map(l => l.replace(/^[-*]\s*/, '').trim()).filter(Boolean).slice(0, 3);
+
+  const match3 = text.match(/You might also ask:\n([\s\S]*?)$/);
+  if (match3) return match3[1].split('\n').map(l => l.replace(/^[-*]\s*/, '').trim()).filter(Boolean).slice(0, 3);
+
+  return [];
+}
+// Render bold markdown and newlines
 function formatMsg(text) {
   if (!text) return null;
   const clean = stripFollowUp(text);
@@ -139,7 +144,7 @@ function formatMsg(text) {
   });
 }
 
-// Mini bar chart rendered from chart_data returned by backend
+// Mini bar chart from backend chart_data
 function MiniChart({ chartData }) {
   if (!chartData || !chartData.labels || !chartData.datasets) return null;
   const dataset = chartData.datasets[0];
@@ -171,7 +176,7 @@ function MiniChart({ chartData }) {
   );
 }
 
-/* ── Toast notification ── */
+// Toast notification
 function Toast({ msg, onClose }) {
   useEffect(() => {
     if (!msg) return;
@@ -199,21 +204,19 @@ function Toast({ msg, onClose }) {
 }
 
 export default function DashboardPage({ onLogout }) {
-  const [datasets, setDatasets]           = useState([]);
-  const [activeDataset, setActiveDataset] = useState(null);
+  const [datasets, setDatasets]               = useState([]);
+  const [activeDataset, setActiveDataset]     = useState(null);
   const [datasetsLoading, setDatasetsLoading] = useState(false);
-  const [uploadLoading, setUploadLoading] = useState(false);
-
-  const [messages, setMessages]     = useState([
+  const [uploadLoading, setUploadLoading]     = useState(false);
+  const [messages, setMessages]               = useState([
     { role: 'ai', content: 'Welcome! Upload a file on the left, then ask me anything — powered by Gemini AI ✦', chartData: null, cached: false },
   ]);
-  const [input, setInput]           = useState('');
-  const [queryLoading, setQueryLoading] = useState(false);
-
-  const [dragging, setDragging]     = useState(false);
-  const [toast, setToast]           = useState('');
-  const [historyLoading, setHistoryLoading] = useState(false);
-  const [showHistory, setShowHistory] = useState(false);
+  const [input, setInput]                     = useState('');
+  const [queryLoading, setQueryLoading]       = useState(false);
+  const [dragging, setDragging]               = useState(false);
+  const [toast, setToast]                     = useState('');
+  const [historyLoading, setHistoryLoading]   = useState(false);
+  const [showHistory, setShowHistory]         = useState(false);
 
   const fileInputRef = useRef(null);
   const bottomRef    = useRef(null);
@@ -222,13 +225,11 @@ export default function DashboardPage({ onLogout }) {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, queryLoading]);
 
-  // ── Load datasets on mount ──
   const loadDatasets = useCallback(async () => {
     setDatasetsLoading(true);
     const { data, error } = await apiGetDatasets();
     setDatasetsLoading(false);
     if (error) { setToast(error); return; }
-    // Backend: { datasets: [...] }
     const list = data?.datasets || [];
     setDatasets(list);
     if (!activeDataset && list.length > 0) setActiveDataset(list[0]);
@@ -236,7 +237,6 @@ export default function DashboardPage({ onLogout }) {
 
   useEffect(() => { loadDatasets(); }, []); // eslint-disable-line
 
-  // ── Upload ──
   const handleFiles = async (fileList) => {
     const files = Array.from(fileList);
     if (!files.length) return;
@@ -248,8 +248,7 @@ export default function DashboardPage({ onLogout }) {
 
       if (error) { setToast(`Upload failed: ${error}`); continue; }
 
-      // Backend returns: { message, dataset: {...}, auto_summary }
-      const newDs      = data?.dataset;
+      const newDs       = data?.dataset;
       const autoSummary = data?.auto_summary || '';
 
       if (newDs) {
@@ -260,15 +259,12 @@ export default function DashboardPage({ onLogout }) {
         setActiveDataset(newDs);
       }
 
-      // Show upload confirmation + auto summary from Gemini
-      setMessages(prev => [...prev,
-        {
-          role: 'ai',
-          content: `✅ **${file.name}** uploaded successfully!\n\n${autoSummary || 'Ask me anything about this dataset.'}`,
-          chartData: null,
-          cached: false,
-        }
-      ]);
+      setMessages(prev => [...prev, {
+        role: 'ai',
+        content: `✅ **${file.name}** uploaded successfully!\n\n${autoSummary || 'Ask me anything about this dataset.'}`,
+        chartData: null,
+        cached: false,
+      }]);
     }
   };
 
@@ -278,7 +274,6 @@ export default function DashboardPage({ onLogout }) {
     handleFiles(e.dataTransfer.files);
   };
 
-  // ── Delete dataset ──
   const handleDelete = async (ds, e) => {
     e.stopPropagation();
     const { error } = await apiDeleteDataset(ds.id);
@@ -290,7 +285,6 @@ export default function DashboardPage({ onLogout }) {
     }
   };
 
-  // ── Select dataset ──
   const selectDataset = (ds) => {
     setActiveDataset(ds);
     setShowHistory(false);
@@ -302,7 +296,6 @@ export default function DashboardPage({ onLogout }) {
     }]);
   };
 
-  // ── Load history ──
   const loadHistory = async () => {
     if (!activeDataset) return;
     setHistoryLoading(true);
@@ -311,7 +304,6 @@ export default function DashboardPage({ onLogout }) {
     setHistoryLoading(false);
     if (error) { setToast(error); return; }
 
-    // Backend: { history: [ { question, answer, chart_data, created_at } ] }
     const history = data?.history || [];
     if (history.length === 0) {
       setMessages([{ role: 'ai', content: 'No previous queries for this dataset yet.', chartData: null, cached: false }]);
@@ -330,7 +322,6 @@ export default function DashboardPage({ onLogout }) {
     setMessages(msgs);
   };
 
-  // ── Query ──
   const sendMessage = async (text) => {
     const q = (text || input).trim();
     if (!q || queryLoading) return;
@@ -353,7 +344,6 @@ export default function DashboardPage({ onLogout }) {
       return;
     }
 
-    // Backend: { answer, chart_data, cached, chat_id }
     setMessages(prev => [...prev, {
       role: 'ai',
       content: data?.answer || 'No response received.',
@@ -362,7 +352,6 @@ export default function DashboardPage({ onLogout }) {
     }]);
   };
 
-  // ── Logout ──
   const handleLogout = () => {
     apiLogout();
     if (onLogout) onLogout();
@@ -372,7 +361,7 @@ export default function DashboardPage({ onLogout }) {
     <div className="dash">
       <Toast msg={toast} onClose={() => setToast('')} />
 
-      {/* ── SIDEBAR ── */}
+      {/* SIDEBAR */}
       <aside className="dash__sidebar">
         <div className="sidebar__section">
           <div className="sidebar__heading">
@@ -383,7 +372,6 @@ export default function DashboardPage({ onLogout }) {
             </button>
           </div>
 
-          {/* Drop zone */}
           <div
             className={`drop-zone ${dragging ? 'drop-zone--active' : ''}`}
             onDragOver={e => { e.preventDefault(); setDragging(true); }}
@@ -440,7 +428,6 @@ export default function DashboardPage({ onLogout }) {
           )}
         </div>
 
-        {/* Suggestions */}
         <div className="sidebar__section">
           <div className="sidebar__heading"><Icon.Sparkle /> Suggested queries</div>
           <div className="suggestions">
@@ -450,7 +437,6 @@ export default function DashboardPage({ onLogout }) {
           </div>
         </div>
 
-        {/* Logout */}
         <button onClick={handleLogout}
           style={{
             marginTop:'auto', display:'flex', alignItems:'center', gap:'0.5rem',
@@ -465,7 +451,7 @@ export default function DashboardPage({ onLogout }) {
         </button>
       </aside>
 
-      {/* ── CHAT AREA ── */}
+      {/* CHAT AREA */}
       <main className="dash__chat">
         <div className="chat-header">
           <div className="chat-header__title">
@@ -502,60 +488,63 @@ export default function DashboardPage({ onLogout }) {
               {msg.role === 'ai' && <div className="msg__avatar"><Icon.Sparkle /></div>}
               <div className="msg__content">
                 <div className={`msg__bubble msg__bubble--${msg.role}`}>
-  {formatMsg(msg.content)}
 
-  {/* ── Follow-up clickable questions ── */}
-  {msg.role === 'ai' && extractFollowUps(msg.content).length > 0 && (
-    <div style={{
-      marginTop: '0.75rem',
-      borderTop: '1px solid rgba(124,58,237,0.1)',
-      paddingTop: '0.6rem',
-      display: 'flex',
-      flexDirection: 'column',
-      gap: '0.4rem',
-    }}>
-      <span style={{ fontSize: '0.7rem', color: 'var(--c-text-soft)', marginBottom: '0.2rem' }}>
-        💡 You might also ask:
-      </span>
-      {extractFollowUps(msg.content).map((q, i) => (
-        <button
-          key={i}
-          onClick={() => sendMessage(q)}
-          style={{
-            background: 'rgba(124,58,237,0.06)',
-            border: '1px solid rgba(124,58,237,0.2)',
-            borderRadius: '8px',
-            padding: '0.4rem 0.7rem',
-            cursor: 'pointer',
-            color: 'var(--c-indigo)',
-            fontSize: '0.75rem',
-            fontFamily: 'var(--font-body)',
-            textAlign: 'left',
-            transition: 'all 0.2s',
-          }}
-          onMouseEnter={e => {
-            e.currentTarget.style.background = 'rgba(124,58,237,0.12)';
-            e.currentTarget.style.borderColor = 'var(--c-indigo)';
-          }}
-          onMouseLeave={e => {
-            e.currentTarget.style.background = 'rgba(124,58,237,0.06)';
-            e.currentTarget.style.borderColor = 'rgba(124,58,237,0.2)';
-          }}
-        >
-          {q}
-        </button>
-      ))}
-    </div>
-  )}
+                  {/* Message text */}
+                  {formatMsg(msg.content)}
 
-  {/* cached badge */}
-  {msg.cached && msg.role === 'ai' && (
+                  {/* Follow-up clickable questions */}
+                  {msg.role === 'ai' && extractFollowUps(msg.content).length > 0 && (
+                    <div style={{
+                      marginTop: '0.75rem',
+                      borderTop: '1px solid rgba(124,58,237,0.1)',
+                      paddingTop: '0.6rem',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '0.4rem',
+                    }}>
+                      <span style={{ fontSize: '0.7rem', color: 'var(--c-text-soft)', marginBottom: '0.2rem' }}>
+  You might also ask:
+</span>
+                      {extractFollowUps(msg.content).map((q, i) => (
+                        <button
+                          key={i}
+                          onClick={() => sendMessage(q)}
+                          style={{
+                            background: 'rgba(124,58,237,0.06)',
+                            border: '1px solid rgba(124,58,237,0.2)',
+                            borderRadius: '8px',
+                            padding: '0.4rem 0.7rem',
+                            cursor: 'pointer',
+                            color: 'var(--c-indigo)',
+                            fontSize: '0.75rem',
+                            fontFamily: 'var(--font-body)',
+                            textAlign: 'left',
+                            transition: 'all 0.2s',
+                          }}
+                          onMouseEnter={e => {
+                            e.currentTarget.style.background = 'rgba(124,58,237,0.12)';
+                            e.currentTarget.style.borderColor = 'var(--c-indigo)';
+                          }}
+                          onMouseLeave={e => {
+                            e.currentTarget.style.background = 'rgba(124,58,237,0.06)';
+                            e.currentTarget.style.borderColor = 'rgba(124,58,237,0.2)';
+                          }}
+                        >
+                          {q}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Cached badge */}
+                  {msg.cached && msg.role === 'ai' && (
                     <div style={{ display:'flex', alignItems:'center', gap:'0.3rem', marginTop:'0.5rem', fontSize:'0.68rem', color:'var(--c-text-soft)' }}>
                       <Icon.Cache /> cached response
                     </div>
                   )}
                 </div>
-                {/* chart from backend */}
+
+                {/* Chart below message */}
                 {msg.chartData && <MiniChart chartData={msg.chartData} />}
               </div>
             </div>
@@ -597,15 +586,15 @@ export default function DashboardPage({ onLogout }) {
         </div>
       </main>
 
-      {/* ── RIGHT PANEL ── */}
+      {/* RIGHT PANEL */}
       <aside className="dash__meta">
         <div className="meta-card">
           <div className="meta-card__title">Active Dataset</div>
           {activeDataset ? (
             <>
               <p className="meta-card__desc" style={{ fontWeight:500, color:'var(--c-indigo)', marginBottom:'0.4rem' }}>{activeDataset.filename}</p>
-              {activeDataset.row_count    && <p className="meta-card__desc">📊 {activeDataset.row_count} rows · {activeDataset.column_count} columns</p>}
-              {activeDataset.uploaded_at  && <p className="meta-card__desc" style={{ marginTop:'0.3rem', fontSize:'0.7rem' }}>Uploaded {new Date(activeDataset.uploaded_at).toLocaleDateString()}</p>}
+              {activeDataset.row_count   && <p className="meta-card__desc">📊 {activeDataset.row_count} rows · {activeDataset.column_count} columns</p>}
+              {activeDataset.uploaded_at && <p className="meta-card__desc" style={{ marginTop:'0.3rem', fontSize:'0.7rem' }}>Uploaded {new Date(activeDataset.uploaded_at).toLocaleDateString()}</p>}
             </>
           ) : (
             <p className="meta-card__empty">No dataset selected.</p>

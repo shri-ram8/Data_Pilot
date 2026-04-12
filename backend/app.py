@@ -1,8 +1,4 @@
-"""
-Flask Application — Main Entry Point
-Features: Auth, Upload, Query with Cache + Conversational Memory, History, Delete, Auto Summary
-Supports: CSV, Excel, PDF, Word, JSON
-"""
+
 
 import json
 import os
@@ -68,7 +64,7 @@ def create_app() -> Flask:
 
 def register_routes(app: Flask):
 
-    # ── 1. Register ───────────────────────────────────────────────────────────
+   
     @app.route("/register", methods=["POST"])
     def register():
         data  = request.get_json(silent=True) or {}
@@ -80,7 +76,7 @@ def register_routes(app: Flask):
             return error_response(result["error"], 409)
         return success_response({"message": result["message"], "user": result["user"]}, 201)
 
-    # ── 2. Login ──────────────────────────────────────────────────────────────
+    
     @app.route("/login", methods=["POST"])
     def login():
         data  = request.get_json(silent=True) or {}
@@ -92,7 +88,7 @@ def register_routes(app: Flask):
             return error_response(result["error"], 401)
         return success_response({"token": result["token"], "user": result["user"]})
 
-    # ── 3. Upload ─────────────────────────────────────────────────────────────
+    
     @app.route("/upload", methods=["POST"])
     @jwt_required()
     def upload():
@@ -142,7 +138,7 @@ def register_routes(app: Flask):
             "auto_summary": auto_summary,
         }, 201)
 
-    # ── 4. Query ──────────────────────────────────────────────────────────────
+    
     @app.route("/query", methods=["POST"])
     @jwt_required()
     def query():
@@ -160,7 +156,7 @@ def register_routes(app: Flask):
         if not dataset:
             return error_response("Dataset not found.", 404)
 
-        # ── CACHE CHECK ───────────────────────────────────────────────────────
+        
         cached = ChatHistory.query.filter_by(
             user_id    = user_id,
             dataset_id = dataset_id,
@@ -177,7 +173,7 @@ def register_routes(app: Flask):
                 "chat_id":    cached.id,
             })
 
-        # ── LOAD FILE ─────────────────────────────────────────────────────────
+        
         try:
             df = load_file(dataset.file_path, dataset.filename)
             df = preprocess(df)
@@ -196,15 +192,15 @@ def register_routes(app: Flask):
             "columns":   list(df.columns),
         }
 
-        # ── TEXT FILE (PDF / Word) — send full text to Gemini directly ────────
+        
         if file_type == "text":
             full_text = " ".join(df["content"].dropna().tolist()) if "content" in df.columns else df.to_string()
             answer = get_text_answer(question, full_text, df_info)
             chart_payload = None
 
-        # ── TABULAR FILE (CSV / Excel / JSON) — normal analysis flow ─────────
+       
         else:
-            # Conversational memory
+            
             recent_history = (
                 ChatHistory.query
                 .filter_by(dataset_id=dataset_id, user_id=user_id)
@@ -227,7 +223,7 @@ def register_routes(app: Flask):
 
         print(f"[ANSWER] {answer[:120]}")
 
-        # ── SAVE TO HISTORY ───────────────────────────────────────────────────
+        
         chat = ChatHistory(
             user_id    = user_id,
             dataset_id = dataset_id,
@@ -246,7 +242,7 @@ def register_routes(app: Flask):
             "chat_id":    chat.id,
         })
 
-    # ── 5. List datasets ──────────────────────────────────────────────────────
+    
     @app.route("/datasets", methods=["GET"])
     @jwt_required()
     def list_datasets():
@@ -254,7 +250,7 @@ def register_routes(app: Flask):
         datasets = Dataset.query.filter_by(user_id=user_id).order_by(Dataset.uploaded_at.desc()).all()
         return success_response({"datasets": [d.to_dict() for d in datasets]})
 
-    # ── 6. Chat history ───────────────────────────────────────────────────────
+    
     @app.route("/history/<int:dataset_id>", methods=["GET"])
     @jwt_required()
     def chat_history(dataset_id):
@@ -270,7 +266,7 @@ def register_routes(app: Flask):
         )
         return success_response({"history": [h.to_dict() for h in history]})
 
-    # ── 7. Delete dataset ─────────────────────────────────────────────────────
+    
     @app.route("/dataset/<int:dataset_id>", methods=["DELETE"])
     @jwt_required()
     def delete_dataset(dataset_id):
@@ -283,12 +279,12 @@ def register_routes(app: Flask):
         db.session.commit()
         return success_response({"message": "Dataset deleted."})
 
-    # ── 8. Health check ───────────────────────────────────────────────────────
+    
     @app.route("/health", methods=["GET"])
     def health():
         return success_response({"status": "ok", "service": "TalkWithData API"})
 
-    # ── 9. Test Gemini ────────────────────────────────────────────────────────
+    
     @app.route("/test-gemini", methods=["GET"])
     def test_gemini():
         schema = {
@@ -299,7 +295,7 @@ def register_routes(app: Flask):
         return json.dumps(result)
 
 
-# ── Text file Q&A (PDF / Word) — Gemini reads full content ───────────────────
+
 def get_text_answer(question: str, full_text: str, df_info: dict) -> str:
     """
     For PDF and Word files — sends the full extracted text to Gemini
@@ -312,7 +308,7 @@ def get_text_answer(question: str, full_text: str, df_info: dict) -> str:
     filename = df_info.get("filename", "document")
     rows     = df_info.get("rows", "?")
 
-    # Limit text to ~8000 chars to stay within token limits
+    
     text_preview = full_text[:8000]
     if len(full_text) > 8000:
         text_preview += "\n...[document continues]"
@@ -339,7 +335,7 @@ RULES:
 - Do NOT say "based on the document" or "according to the text" — just answer directly
 - End with 2 follow-up questions the user might ask, formatted as:
 
-💡 **You might also ask:**
+ **You might also ask:**
 - Question 1?
 - Question 2?
 """

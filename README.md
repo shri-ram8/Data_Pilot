@@ -63,18 +63,7 @@ FRONTEND (React 18)
 BACKEND (Flask)
   |
   |-- data_loader.py      CSV/Excel/JSON -> Pandas | PDF/Word -> Text | Scanned PDF -> OCR
-  |-- query_engine.py     Gemini intent detection + answer generation
-  |-- analysis_engine.py  Pandas computation (mean, max, min, count, correlation)
-  |-- visualization_engine.py  Chart.js payload builder (bar, pie, scatter, line)
-        |
-        |-- Gemini 2.5 Flash API
-        |-- Supabase PostgreSQL (users, datasets, chat_history)
-```
-
----
-
-## How It Works
-
+  |-- query_engine.py     Gemini intent detection 
 **For CSV / Excel / JSON:**
 
 ```
